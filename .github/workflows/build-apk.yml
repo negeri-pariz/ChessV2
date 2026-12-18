@@ -16,8 +16,6 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
@@ -25,13 +23,22 @@ jobs:
       - name: Check Stockfish binary is present
         run: |
           if [ ! -f app/src/main/jniLibs/arm64-v8a/libstockfish.so ]; then
-            echo "::error::Missing app/src/main/jniLibs/arm64-v8a/libstockfish.so (see README.md)"
+            echo "::error::Missing app/src/main/jniLibs/arm64-v8a/libstockfish.so"
             exit 1
           fi
           ls -lh app/src/main/jniLibs/arm64-v8a/
 
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
+
+      - name: Show errors (runs only if the build failed)
+        if: failure()
+        run: |
+          echo "=============== ERRORS ==============="
+          grep -n -E "^e: |error:|What went wrong|Execution failed" -A4 build.log 2>/dev/null | head -60 || true
+          echo "=============== END ==============="
 
       - uses: actions/upload-artifact@v4
         with:
